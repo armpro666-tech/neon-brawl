@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neon Brawl — two-player fighting game</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #0a0620; overflow: hidden; }
+  body { font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif; color: #f2ecff; }
+  #wrap { position: relative; width: 100vw; height: 100vh; display: flex; align-items: center; justify-content: center; }
+  #stage { position: relative; width: min(100vw, 177.78vh); height: min(100vh, 56.25vw); }
+  #game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .bar { position: absolute; left: 0; right: 0; display: flex; align-items: flex-start; gap: 10px; padding: 10px 14px; z-index: 5; pointer-events: none; }
+  .bar > * { pointer-events: auto; }
+  #topbar { top: 0; background: linear-gradient(180deg, rgba(10,6,32,.92), rgba(10,6,32,.55) 80%, transparent); }
+  #topbar .logo { font-size: 20px; font-weight: 900; letter-spacing: 1px; color: #ff2fb3; text-shadow: 0 0 12px rgba(255,47,179,.8), 0 2px 0 #000; white-space: nowrap; }
+  #topbar .logo small { font-size: 10px; color: #b8a8e8; letter-spacing: 3px; display: block; }
+  .side { flex: 1; min-width: 0; }
+  .side .pname { display: flex; align-items: baseline; gap: 8px; font-weight: 900; font-size: 15px; letter-spacing: 1px; }
+  .side.right .pname { justify-content: flex-end; }
+  .pname .tag { font-size: 10px; font-weight: 700; color: #b8a8e8; letter-spacing: 2px; }
+  .pips { display: inline-flex; gap: 4px; margin-left: 2px; }
+  .pip { width: 11px; height: 11px; border-radius: 50%; border: 2px solid rgba(255,255,255,.55); display: inline-block; }
+  .pip.won { background: #ffd23c; border-color: #ffd23c; box-shadow: 0 0 8px #ffd23c; }
+  .hpbar { position: relative; height: 18px; background: rgba(0,0,0,.6); border: 2px solid rgba(255,255,255,.35); border-radius: 4px; overflow: hidden; margin-top: 3px; }
+  .hpbar .ghost { position: absolute; top: 0; bottom: 0; background: #ff5a5a; transition: width .45s ease .25s; }
+  .hpbar .fill { position: absolute; top: 0; bottom: 0; transition: width .08s linear; }
+  .side.left .hpbar .fill, .side.left .hpbar .ghost { left: 0; }
+  .side.right .hpbar .fill, .side.right .hpbar .ghost { right: 0; }
+  #hp1Fill { background: linear-gradient(90deg, #0e7fa8, #37e6ff); }
+  #hp2Fill { background: linear-gradient(270deg, #b3401a, #ff7a3c); }
+  .hpbar .fill.low { animation: lowpulse .5s infinite alternate; }
+  @keyframes lowpulse { from { filter: brightness(1); } to { filter: brightness(1.8); } }
+  .energy { height: 7px; background: rgba(0,0,0,.55); border: 1px solid rgba(255,255,255,.25); border-radius: 3px; overflow: hidden; margin-top: 3px; }
+  .energy .efill { height: 100%; background: linear-gradient(90deg, #7a4dff, #c9a6ff); transition: width .12s linear; }
+  .side.right .energy .efill { background: linear-gradient(270deg, #7a4dff, #c9a6ff); }
+  .timerbox { text-align: center; min-width: 92px; }
+  #hudTime { font-size: 40px; font-weight: 900; line-height: 1; color: #fff; text-shadow: 0 0 14px rgba(255,255,255,.6), 0 2px 0 #000; }
+  #modeLabel { font-size: 11px; letter-spacing: 2px; color: #ffd23c; font-weight: 700; }
+  #topbar .btn { border: 2px solid #4a3a7a; background: rgba(20,12,48,.85); color: #e8ddff; font: inherit; font-size: 12px; font-weight: 700; padding: 5px 10px; border-radius: 8px; cursor: pointer; margin-top: 6px; }
+  #topbar .btn:hover { background: #2c1e5e; }
+  #hint { position: absolute; left: 0; right: 0; bottom: 0; padding: 7px 12px; font-size: 12px; color: #cfc4f2; background: linear-gradient(0deg, rgba(10,6,32,.92), transparent); z-index: 5; text-align: center; pointer-events: none; }
+  #hint b { color: #37e6ff; }
+  #hint .p2 b { color: #ff9a5c; }
+  #banner { position: absolute; left: 0; right: 0; top: 27%; text-align: center; z-index: 7; pointer-events: none; font-size: 64px; font-weight: 900; letter-spacing: 4px; color: #fff; text-shadow: 0 0 24px rgba(255,47,179,.9), 0 4px 0 #000; opacity: 0; transform: scale(.85); transition: opacity .15s, transform .15s; }
+  #banner.show { opacity: 1; transform: scale(1); }
+  .overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 8; background: rgba(10,6,32,.5); }
+  .overlay.hidden { display: none; }
+  .card { background: linear-gradient(180deg, #241a4a, #160f33); border: 3px solid #ff2fb3; border-radius: 16px; padding: 26px 34px; text-align: center; max-width: 600px; box-shadow: 0 0 40px rgba(255,47,179,.35), 0 18px 50px rgba(0,0,0,.6); }
+  .card h1 { font-size: 52px; letter-spacing: 3px; color: #fff; text-shadow: 0 0 18px #ff2fb3, 0 0 42px rgba(255,47,179,.6), 0 3px 0 #000; }
+  .card h1 .cy { color: #37e6ff; text-shadow: 0 0 18px #37e6ff, 0 3px 0 #000; }
+  .card h2 { font-size: 30px; color: #ffd23c; margin-bottom: 6px; text-shadow: 0 0 14px rgba(255,210,60,.6); }
+  .card p { font-size: 14px; line-height: 1.55; color: #ddd2ff; margin: 8px 0; }
+  .card .keys { font-size: 13px; color: #b8a8e8; line-height: 1.9; }
+  .card .keys b { color: #37e6ff; }
+  .card .keys .p2 b { color: #ff9a5c; }
+  .card .versus { display: flex; gap: 18px; justify-content: center; margin: 12px 0 4px; }
+  .card .fighter { font-weight: 900; font-size: 15px; }
+  .card .fighter small { display: block; font-size: 11px; font-weight: 400; color: #b8a8e8; }
+  .card button { margin: 10px 6px 0; font: inherit; font-size: 16px; font-weight: 900; padding: 10px 22px; border-radius: 12px; border: 2px solid #ffe9b0; background: #ff2fb3; color: #fff; cursor: pointer; box-shadow: 0 0 16px rgba(255,47,179,.5); }
+  .card button.alt { background: #1c9ab8; border-color: #b8f6ff; box-shadow: 0 0 16px rgba(55,230,255,.4); }
+  .card button.ghost { background: transparent; border-color: #4a3a7a; color: #cfc4f2; box-shadow: none; }
+  .card button:hover { filter: brightness(1.15); }
+  .card .score { font-size: 44px; font-weight: 900; color: #fff; text-shadow: 0 0 16px rgba(255,210,60,.7); }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="stage">
+    <canvas id="game" width="1280" height="720"></canvas>
+
+    <div id="topbar" class="bar">
+      <div class="logo">NEON BRAWL<small>TWO-PLAYER FIGHTING</small></div>
+      <div class="side left">
+        <div class="pname"><span style="color:#37e6ff">VOLT</span><span class="tag">P1</span><span class="pips"><span class="pip" id="pip1-0"></span><span class="pip" id="pip1-1"></span></span></div>
+        <div class="hpbar"><div class="ghost" id="hp1Ghost" style="width:100%"></div><div class="fill" id="hp1Fill" style="width:100%"></div></div>
+        <div class="energy"><div class="efill" id="hp1Energy" style="width:0%"></div></div>
+      </div>
+      <div class="timerbox"><div id="hudTime">60</div><div id="modeLabel">VS CPU</div></div>
+      <div class="side right">
+        <div class="pname"><span class="pips"><span class="pip" id="pip2-0"></span><span class="pip" id="pip2-1"></span></span><span class="tag">P2 / CPU</span><span style="color:#ff7a3c">EMBER</span></div>
+        <div class="hpbar"><div class="ghost" id="hp2Ghost" style="width:100%"></div><div class="fill" id="hp2Fill" style="width:100%"></div></div>
+        <div class="energy"><div class="efill" id="hp2Energy" style="width:0%"></div></div>
+      </div>
+      <button class="btn" id="btnPause">Pause</button>
+      <button class="btn" id="btnSound">Sound: On</button>
+    </div>
+
+    <div id="banner"></div>
+
+    <div id="hint">
+      <span><b>A/D</b> move · <b>W</b> jump · <b>S</b> block · <b>F</b> jab · <b>G</b> kick · <b>H</b> plasma bolt</span>
+      &nbsp;&nbsp;<span class="p2"><b>←/→</b> move · <b>↑</b> jump · <b>↓</b> block · <b>,</b> jab · <b>.</b> kick · <b>/</b> bolt</span>
+      &nbsp;&nbsp;<span><b>P</b> pause · <b>R</b> rematch · <b>M</b> mute</span>
+    </div>
+
+    <div id="titleCard" class="overlay">
+      <div class="card">
+        <h1>NEON <span class="cy">BRAWL</span></h1>
+        <div class="versus">
+          <div class="fighter" style="color:#37e6ff">VOLT<small>the Static Striker</small></div>
+          <div class="fighter" style="color:#ff2fb3">VS</div>
+          <div class="fighter" style="color:#ff7a3c">EMBER<small>the Cinder Brawler</small></div>
+        </div>
+        <p>Two fighters, one neon rooftop. Jab up close, kick at mid range,
+        spend energy on a plasma bolt across the screen. First to 2 rounds takes the match.</p>
+        <p class="keys">
+          <b>P1 — VOLT:</b> <b>A/D</b> move · <b>W</b> jump · <b>S</b> block · <b>F</b> jab · <b>G</b> kick · <b>H</b> bolt<br>
+          <span class="p2"><b>P2 — EMBER:</b> <b>←/→</b> move · <b>↑</b> jump · <b>↓</b> block · <b>,</b> jab · <b>.</b> kick · <b>/</b> bolt</span><br>
+          <b>1</b> VS CPU &nbsp; <b>2</b> 2 players &nbsp; <b>P</b> pause &nbsp; <b>R</b> rematch &nbsp; <b>M</b> mute
+        </p>
+        <button id="btnCPU">1 — VS CPU</button>
+        <button id="btn2P" class="alt">2 — 2 PLAYERS</button>
+      </div>
+    </div>
+
+    <div id="resultCard" class="overlay hidden">
+      <div class="card">
+        <h2 id="resTitle">K.O. — VOLT WINS THE MATCH</h2>
+        <p id="resDetail">VOLT takes it 2–0 · VS CPU · First to 2 rounds</p>
+        <p class="keys">Press <b>R</b> for a rematch or <b>Esc</b> for the menu.</p>
+        <button id="btnRematch">REMATCH (R)</button>
+        <button id="btnMenu" class="ghost">MENU</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
